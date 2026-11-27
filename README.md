@@ -3,7 +3,7 @@ title: "Istio Service Mesh on Amazon EKS: A Hands-On Guide with Terraform"
 published: false
 description: "Build an EKS cluster with Terraform, install Istio with Helm, then apply six small YAML files and see what each one changes: sidecars, canary releases, header routing, mTLS, and access control."
 tags: kubernetes, istio, aws, terraform
-cover_image: https://raw.githubusercontent.com/chinmayto/terraform-aws-eks-istio-servicemesh/main/images/cover.png
+cover_image: https://raw.githubusercontent.com/chinmayto/terraform-aws-eks-istio-servicemesh/main/images/cover.jpg
 ---
 
 # Istio Service Mesh on Amazon EKS: A Hands-On Guide with Terraform
