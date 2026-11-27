@@ -36,25 +36,34 @@ kubectl apply -f 06-authorization-policy.yaml
 GW=$(kubectl -n istio-ingress get svc istio-ingressgateway \
       -o jsonpath='{.status.loadBalancer.ingress[0].hostname}')
 
-# Weighted canary: roughly 80% v1, 20% v2 across many calls.
-for i in $(seq 1 20); do curl -s "http://$GW/"; echo; done
+# Weighted canary: count which version answered (the VirtualService adds an
+# x-served-by response header). Expect roughly "16 v1" and "4 v2".
+for i in $(seq 1 20); do
+  curl -s -o /dev/null -w '%header{x-served-by}\n' "http://$GW/"
+done | sort | uniq -c
 
-# Header routing: always hit v2.
-curl -s -H "x-version: v2" "http://$GW/"
+# Header routing: always v2.
+curl -s -o /dev/null -H "x-version: v2" -w '%header{x-served-by}\n' "http://$GW/"
 
 # Shift the canary to 50/50 by editing the weights in
-# 04-gateway-virtualservice.yaml and re-applying — no app redeploy.
+# 04-gateway-virtualservice.yaml and re-applying. No pod restarts.
 ```
+
+For the mTLS and authorization experiments (a client with and without a
+sidecar), see "Step 3: Watch the mesh work" in the [main README](../../README.md).
 
 ## Observability (optional)
 
 Install the Istio sample addons to see the mesh topology and traffic:
 
 ```bash
-kubectl apply -f https://raw.githubusercontent.com/istio/istio/release-1.27/samples/addons/kiali.yaml
-kubectl apply -f https://raw.githubusercontent.com/istio/istio/release-1.27/samples/addons/prometheus.yaml
-istioctl dashboard kiali
+kubectl apply -f https://raw.githubusercontent.com/istio/istio/release-1.32/samples/addons/prometheus.yaml
+kubectl apply -f https://raw.githubusercontent.com/istio/istio/release-1.32/samples/addons/kiali.yaml
+kubectl -n istio-system rollout status deployment/kiali
+kubectl -n istio-system port-forward svc/kiali 20001:20001
 ```
+
+Then open http://localhost:20001. No `istioctl` needed.
 
 ## Clean up
 

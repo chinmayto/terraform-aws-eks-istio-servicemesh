@@ -38,9 +38,9 @@ variable "private_subnet_cidrs" {
 ### Istio Variables
 ####################################################################################
 variable "istio_version" {
-  description = "Version of the Istio Helm charts (base, istiod, gateway) to install"
+  description = "Version of the Istio Helm charts (base, istiod, gateway). Must support var.cluster_version; 1.32.x supports Kubernetes 1.33-1.37."
   type        = string
-  default     = "1.27.1"
+  default     = "1.32.0"
 }
 
 variable "istio_namespace" {

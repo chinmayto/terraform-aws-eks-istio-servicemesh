@@ -14,16 +14,22 @@
 ###      regardless of the weights. This is how you give testers/early adopters a
 ###      specific version while everyone else rides the weighted split.
 ###
+### Every route also sets an `x-served-by` RESPONSE header (v1 or v2). The app
+### doesn't know about it; the gateway's Envoy adds it. It lets you see which
+### version answered each request without reading the response body.
+###
 ### Also configured: a request timeout and automatic retries — resilience
 ### behaviour added by the mesh, not the application.
 ###
-### Try it:
+### Try it (needs curl 7.84+ for %header{}):
 ###   GW=$(kubectl -n istio-ingress get svc istio-ingressgateway \
 ###         -o jsonpath='{.status.loadBalancer.ingress[0].hostname}')
-###   # ~80/20 split across many requests:
-###   for i in $(seq 1 20); do curl -s "http://$GW/" ; echo; done
+###   # ~80/20 split across 20 requests:
+###   for i in $(seq 1 20); do
+###     curl -s -o /dev/null -w '%header{x-served-by}\n' "http://$GW/"
+###   done | sort | uniq -c
 ###   # Force v2 via header:
-###   curl -s -H "x-version: v2" "http://$GW/"
+###   curl -s -o /dev/null -H "x-version: v2" -w '%header{x-served-by}\n' "http://$GW/"
 ####################################################################################
 ---
 apiVersion: networking.istio.io/v1
@@ -64,16 +70,28 @@ spec:
         - destination:
             host: nodejs-app.istio-demo.svc.cluster.local
             subset: v2
+          headers:
+            response:
+              set:
+                x-served-by: v2
     # Rule 2: default weighted canary split for everyone else.
     - route:
         - destination:
             host: nodejs-app.istio-demo.svc.cluster.local
             subset: v1
-          weight: 80
+          weight: 50
+          headers:
+            response:
+              set:
+                x-served-by: v1
         - destination:
             host: nodejs-app.istio-demo.svc.cluster.local
             subset: v2
-          weight: 20
+          weight: 50
+          headers:
+            response:
+              set:
+                x-served-by: v2
       timeout: 5s
       retries:
         attempts: 3

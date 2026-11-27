@@ -2,8 +2,10 @@
 ### Istio service mesh
 ###
 ### Installs Istio via its official Helm charts, served anonymously from
-### https://istio-release.storage.googleapis.com/charts. Three charts, applied
-### in the required order:
+### https://blob.istio.io/istio-release/charts (the repo the Istio docs use).
+### The older https://istio-release.storage.googleapis.com/charts repo stops at
+### 1.30.x, so newer versions such as 1.32.0 are only available here.
+### Three charts, applied in the required order:
 ###
 ###   1. base    -> installs the Istio CRDs and cluster-wide roles
 ###   2. istiod  -> the control plane (xDS, sidecar injection webhook, CA for mTLS)
@@ -24,7 +26,7 @@
 # 1) CRDs + cluster roles. Everything else depends on these existing first.
 resource "helm_release" "istio_base" {
   name             = "istio-base"
-  repository       = "https://istio-release.storage.googleapis.com/charts"
+  repository       = "https://blob.istio.io/istio-release/charts"
   chart            = "base"
   version          = var.istio_version
   namespace        = var.istio_namespace
@@ -45,7 +47,7 @@ resource "helm_release" "istio_base" {
 # 2) The Istio control plane (istiod).
 resource "helm_release" "istiod" {
   name       = "istiod"
-  repository = "https://istio-release.storage.googleapis.com/charts"
+  repository = "https://blob.istio.io/istio-release/charts"
   chart      = "istiod"
   version    = var.istio_version
   namespace  = var.istio_namespace
@@ -70,20 +72,21 @@ resource "helm_release" "istiod" {
 #    enters the mesh through the gateway proxy, and is routed by the Gateway +
 #    VirtualService resources in k8s-manifests/istio.
 #
-#    NOTE: `wait = true` makes Helm block until the LoadBalancer Service has an
-#    external address. AWS can take several minutes to provision the ELB, which
-#    exceeds Helm's default 5-minute (300s) timeout, so `timeout` is raised to
-#    900s. `cleanup_on_fail` lets a timed-out/failed release be rolled back and
-#    recreated cleanly on the next apply instead of getting stuck.
+#    NOTE: `wait = false` is deliberate. With `wait = true`, Helm blocks until
+#    the LoadBalancer Service has an external address, but AWS can take several
+#    minutes (or stall) provisioning the ELB, which made the apply hang and the
+#    release time out. We let Helm return as soon as the chart's objects are
+#    applied; the ELB finishes provisioning asynchronously. Fetch its address
+#    afterwards with the `istio_ingressgateway_hint` output (or `kubectl -n
+#    istio-ingress get svc istio-ingressgateway`, waiting for EXTERNAL-IP).
 resource "helm_release" "istio_ingressgateway" {
   name             = "istio-ingressgateway"
-  repository       = "https://istio-release.storage.googleapis.com/charts"
+  repository       = "https://blob.istio.io/istio-release/charts"
   chart            = "gateway"
   version          = var.istio_version
   namespace        = var.istio_ingress_namespace
   create_namespace = true
-  wait             = true
-  timeout          = 900
+  wait             = false
   cleanup_on_fail  = true
 
   values = [

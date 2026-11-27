@@ -77,6 +77,24 @@ module "eks" {
   endpoint_public_access                   = true
   enable_cluster_creator_admin_permissions = true
 
+  # Istio requirement: the EKS control plane must reach istiod's admission
+  # webhooks (sidecar injection + config validation) on port 15017 on the pod
+  # IP. The module's default node security group rules don't open this port.
+  # Without this rule, the injector webhook (failurePolicy: Fail) times out and
+  # NO pods can be created in meshed namespaces, including the ingress gateway.
+  # Node-to-node mesh traffic (xDS 15012, sidecar ports) is already covered by
+  # the module's recommended ephemeral-port self rule.
+  node_security_group_additional_rules = {
+    ingress_istiod_webhook = {
+      description                   = "Cluster API to istiod webhook (sidecar injection, validation)"
+      protocol                      = "tcp"
+      from_port                     = 15017
+      to_port                       = 15017
+      type                          = "ingress"
+      source_cluster_security_group = true
+    }
+  }
+
   addons = {
     vpc-cni = {
       most_recent    = true

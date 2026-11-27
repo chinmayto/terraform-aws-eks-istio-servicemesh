@@ -7,10 +7,16 @@
 ### plaintext traffic. This gives you in-cluster encryption and cryptographic
 ### workload identity for free — again, no application changes.
 ###
-### Verify it's on:
-###   # From a meshed pod, calls between services should succeed over mTLS.
-###   # A call from a NON-meshed pod (no sidecar) to nodejs-app will be refused.
-###   istioctl authn tls-check <pod>.istio-demo nodejs-app.istio-demo.svc.cluster.local
+### Verify it's on (kubectl only):
+###   # Client WITH a sidecar -> 200
+###   kubectl -n istio-demo run client --image=curlimages/curl --command -- sleep 3600
+###   kubectl -n istio-demo exec client -c client -- \
+###     curl -s -o /dev/null -w '%{http_code}\n' http://nodejs-app/
+###   # Client WITHOUT a sidecar -> 000, exit code 56 (connection reset)
+###   kubectl create namespace no-mesh
+###   kubectl -n no-mesh run client --image=curlimages/curl --command -- sleep 3600
+###   kubectl -n no-mesh exec client -- \
+###     curl -s -o /dev/null -w '%{http_code}\n' http://nodejs-app.istio-demo/
 ###
 ### Tip: start with PERMISSIVE if you are migrating an existing app and still
 ### have some non-meshed clients, then move to STRICT once everything is meshed.
